@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RP-Hub 小说缓存导出
 // @namespace    local-rp-hub-tools
-// @version      1.2.0
+// @version      1.2.1
 // @match        https://sta1n156.github.io/RP-Hub/*
 // @run-at       document-idle
 // @grant        none
@@ -12,9 +12,13 @@
     if (window.top !== window.self || location.origin !== 'https://sta1n156.github.io' || !location.pathname.startsWith('/RP-Hub/')) return;
     const disabledKey = 'rp-hub-novel-exporter-disabled';
     try {
-      if (location.hash === '#rp-hub-enable-novel-export') {
+      const url = new URL(location.href);
+      const enableFromHash = url.hash === '#rp-hub-enable-novel-export';
+      if (enableFromHash || url.searchParams.get('rp-hub-export') === 'enable') {
         localStorage.removeItem(disabledKey);
-        history.replaceState(history.state, '', location.pathname + location.search);
+        url.searchParams.delete('rp-hub-export');
+        if (enableFromHash) url.hash = '';
+        history.replaceState(history.state, '', url);
       }
       if (localStorage.getItem(disabledKey) === '1') return;
     } catch (_) {}
@@ -42,8 +46,12 @@
         '<div class="actions"><button class="primary" data-action="prepare-original" disabled>生成 RP-Hub 原始 JSON</button><button data-action="prepare-moyun" disabled>生成 Moyun 导入 JSON</button></div>',
         '<section class="result" data-result hidden><div class="result-head" data-file-name></div><div class="result-actions"><a class="download primary" data-download-link download>点击保存 .json 文件</a><button data-action="share" hidden>分享 / 保存文件</button><button data-action="copy-json">复制 JSON</button></div><textarea class="script-box" data-json-text hidden readonly aria-label="小说 JSON 内容"></textarea></section>',
         '<p class="hint">若 Via 无法下载，可用“分享 / 保存文件”（设备支持时显示），或复制 JSON 后另存为 UTF-8 编码的 .json 文件。</p></div>',
-        compactMode ? '<div class="script-actions"><button data-action="disable">停用导出插件</button></div><p class="hint">停用后刷新也不会显示入口。可从安装页重新启用。彻底删除请到 Via 的脚本设置；停用或删除都不会清除小说。</p>' : '',
-        compactMode ? '' : '<section data-install><p>要导出已有小说，请先用<strong>保存小说的同一个 Via 浏览器</strong>安装脚本。脚本会在原站读取，不会把小说传到本页。</p><ol><li>打开 Via 的脚本管理，添加下方脚本。若你的版本可以填网址，长按“安装脚本”复制网址；若只能填代码，点“复制脚本”后粘贴。</li><li>打开或刷新原 RP-Hub 小说页，点右下角的“导出小说”。</li><li>选书并生成文件。要导入墨韵，请选择“Moyun 导入 JSON”。</li></ol><div class="script-actions"><a class="download primary" data-script-download href="rp-hub-novel-export.user.js">安装脚本</a><a class="download" href="https://sta1n156.github.io/RP-Hub/novel/">打开原 RP-Hub 小说页</a><a class="download" href="https://sta1n156.github.io/RP-Hub/novel/#rp-hub-enable-novel-export">重新启用</a></div><p class="hint">已安装但停用过？点“重新启用”即可。要彻底删除，请在 Via 的脚本设置中删除“RP-Hub 小说缓存导出”。</p><details><summary>手动添加脚本</summary><div class="script-actions"><button data-action="copy-script">复制脚本</button></div><textarea class="script-box" data-script-text readonly aria-label="Via 用户脚本"></textarea></details></section>',
+        compactMode ? '<div class="script-actions"><button data-action="disable">停用导出插件</button></div><p class="hint">停用后刷新也不会显示入口。可在安装页点“安装后打开并启用”恢复。彻底删除请到 Via 的脚本设置；停用或删除都不会清除小说。</p>' : '',
+        compactMode ? '' : '<section data-install><p>请用原来保存小说的 Via 浏览器安装。脚本只在 RP-Hub 里读取本机小说，不会上传。</p>' +
+          '<ol><li>点“安装 / 重装 Via 脚本”，在 Via 确认添加。若没出现安装提示，展开下方“手动安装”。</li><li>在 Via → 设置 → 脚本中确认“RP-Hub 小说缓存导出”已保存并启用。</li><li>回到本页点“安装后打开并启用”。即使之前点过停用，也能恢复右下角的“导出小说”。</li></ol>' +
+          '<div class="script-actions"><a class="download primary" href="https://yydcm-129.github.io/rp-hub-novel-export/rp-hub-novel-export-v1.2.1.user.js">安装 / 重装 Via 脚本</a><a class="download" href="https://sta1n156.github.io/RP-Hub/novel/?rp-hub-export=enable#rp-hub-enable-novel-export">安装后打开并启用</a></div>' +
+          '<details><summary>手动安装</summary><p class="hint">点“复制脚本”，然后在 Via → 设置 → 脚本里新增脚本，粘贴完整代码并保存。如果 Via 的添加窗口只接受网址，长按上面的安装按钮复制链接，再粘贴网址。</p><div class="script-actions"><button data-action="copy-script">复制脚本</button></div><textarea class="script-box" data-script-text readonly aria-label="Via 用户脚本"></textarea></details>' +
+          '<p class="hint">仅停用过？直接点“安装后打开并启用”，不用重装。要彻底删除，请到 Via 的脚本设置中删除此脚本。</p></section>',
         '</section>'
       ].join('');
       root.innerHTML = '<style>' + css + '</style>' + (compactMode ? '<button class="launcher" data-action="open">导出小说</button><div class="overlay" data-overlay hidden><div class="dialog">' + content + '</div></div>' : '<main class="app">' + content + '</main>');
