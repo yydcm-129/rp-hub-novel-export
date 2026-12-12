@@ -70,6 +70,9 @@
       const libraryControls = root.querySelector('[data-library-controls]');
       const jsonText = root.querySelector('[data-json-text]');
       let library = null;
+      let bookFileNames = [];
+      let reservedNames = new Set();
+      const usedNames = new Set();
       let exportFile = null;
       let exportJson = '';
       let objectUrl = '';
@@ -80,8 +83,22 @@
         status.className = 'status' + (type ? ' ' + type : '');
       };
       const selectedBook = () => library && library.books ? library.books[Number(select.value)] || null : null;
-      const bookTitle = book => String(book && book.novel && book.novel.title || book && book.title || '未命名小说').trim() || '未命名小说';
-      const safeName = value => String(value || '未命名小说').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().slice(0, 80) || '未命名小说';
+      const bookTitle = book => {
+        const title = typeof book?.novel?.title === 'string' ? book.novel.title.trim() : '';
+        const shelfTitle = typeof book?.title === 'string' ? book.title.trim() : '';
+        return title || (book?.novel && shelfTitle === '新书' ? '' : shelfTitle) || '无题';
+      };
+      const safeName = title => {
+        const name = title.replace(/[<>:"/\\|?*]/g, symbol => String.fromCharCode(symbol.charCodeAt(0) + 0xfee0))
+          .replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80).replace(/[\ud800-\udbff]$/, '').replace(/[. ]+$/, '');
+        return /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(name) ? '_' + name : name || '无题';
+      };
+      const nameKey = name => name.normalize('NFC').toLowerCase();
+      const uniqueName = (base, unavailable) => {
+        let name = base;
+        for (let number = 1; unavailable(name); number++) name = base + '(' + number + ')';
+        return name;
+      };
       const revokeExport = () => {
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         objectUrl = '';
@@ -109,11 +126,20 @@
       };
       const fillBooks = () => {
         const books = Array.isArray(library && library.books) ? library.books : [];
+        const baseNames = books.map(book => safeName(bookTitle(book)));
+        const originalNames = new Set(baseNames.map(nameKey));
+        reservedNames = new Set();
+        bookFileNames = baseNames.map(base => {
+          const name = uniqueName(base, candidate => reservedNames.has(nameKey(candidate)) || (candidate !== base && originalNames.has(nameKey(candidate))));
+          reservedNames.add(nameKey(name));
+          return name;
+        });
         select.replaceChildren();
         books.forEach((book, index) => {
           const option = document.createElement('option');
           option.value = String(index);
-          option.textContent = bookTitle(book) + '（' + (Array.isArray(book && book.chapters) ? book.chapters.length : 0) + ' 章）';
+          const label = baseNames[index] === bookFileNames[index] ? bookTitle(book) : bookFileNames[index];
+          option.textContent = label + '（' + (Array.isArray(book && book.chapters) ? book.chapters.length : 0) + ' 章）';
           select.append(option);
         });
         root.querySelector('[data-book-count]').textContent = String(books.length);
@@ -196,13 +222,18 @@
           revokeExport();
           const isMoyun = type === 'moyun';
           const payload = isMoyun ? moyunBook(book) : book;
-          const filename = safeName(bookTitle(book)) + (isMoyun ? '_Moyun' : '_RP-Hub') + '.json';
+          const index = Number(select.value);
+          const preferredName = bookFileNames[index];
+          const name = usedNames.has(nameKey(preferredName))
+            ? uniqueName(safeName(bookTitle(book)), candidate => reservedNames.has(nameKey(candidate)) || usedNames.has(nameKey(candidate)))
+            : preferredName;
+          const filename = name + '.json';
           exportJson = JSON.stringify(payload, null, 2);
           const blob = new Blob([exportJson], { type: 'application/json;charset=utf-8' });
           exportFile = typeof File === 'function' ? new File([blob], filename, { type: 'application/json;charset=utf-8' }) : null;
-          objectUrl = URL.createObjectURL(blob);
-          downloadLink.href = objectUrl;
+          objectUrl = URL.createObjectURL(exportFile || blob);
           downloadLink.download = filename;
+          downloadLink.href = objectUrl;
           root.querySelector('[data-file-name]').textContent = filename + ' · ' + (blob.size / 1024).toFixed(1) + ' KB';
           result.hidden = false;
           let canShare = false;
@@ -214,6 +245,8 @@
         }
       };
 
+      const markUsed = filename => usedNames.add(nameKey(filename.slice(0, -'.json'.length)));
+      downloadLink.addEventListener('click', () => markUsed(downloadLink.download));
       root.addEventListener('change', event => {
         if (event.target === select) updateSelectedBook();
       });
@@ -235,8 +268,12 @@
           prepareExport('moyun');
         } else if (action === 'share') {
           if (!exportFile) return;
-          try { await navigator.share({ title: exportFile.name, files: [exportFile] }); setStatus('已交给系统分享面板。', 'ok'); }
-          catch (error) { if (error.name !== 'AbortError') setStatus('分享失败：' + (error.message || '请改用下载按钮'), 'error'); }
+          const file = exportFile;
+          try {
+            await navigator.share({ title: file.name, files: [file] });
+            markUsed(file.name);
+            setStatus('已交给系统分享面板。', 'ok');
+          } catch (error) { if (error.name !== 'AbortError') setStatus('分享失败：' + (error.message || '请改用下载按钮'), 'error'); }
         } else if (action === 'copy-script' || action === 'copy-json') {
           const isJson = action === 'copy-json';
           const textarea = isJson ? jsonText : root.querySelector('[data-script-text]');
@@ -277,7 +314,7 @@
         '// ==UserScript==',
         '// @name         RP-Hub 小说缓存导出',
         '// @namespace    local-rp-hub-tools',
-        '// @version      1.1.0',
+        '// @version      1.1.1',
         '// @match        https://sta1n156.github.io/RP-Hub/*',
         '// @run-at       document-idle',
         '// @grant        none',
