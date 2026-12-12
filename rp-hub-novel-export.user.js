@@ -1,25 +1,39 @@
 // ==UserScript==
 // @name         RP-Hub 小说缓存导出
 // @namespace    local-rp-hub-tools
-// @version      1.1.1
+// @version      1.2.0
 // @match        https://sta1n156.github.io/RP-Hub/*
 // @run-at       document-idle
 // @grant        none
 // ==/UserScript==
 
 (() => {
-  if (window.top !== window.self || location.origin !== 'https://sta1n156.github.io' || !location.pathname.startsWith('/RP-Hub/')) return;
-  if (document.getElementById('rp-hub-novel-exporter-host')) return;
-  const host = document.createElement('div');
-  host.id = 'rp-hub-novel-exporter-host';
-  host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
-  document.documentElement.append(host);
-  const shadow = host.attachShadow({ mode: 'open' });
-(function mountExporter(root, compactMode, css, viaScriptSource) {
+  const start = () => {
+    if (window.top !== window.self || location.origin !== 'https://sta1n156.github.io' || !location.pathname.startsWith('/RP-Hub/')) return;
+    const disabledKey = 'rp-hub-novel-exporter-disabled';
+    try {
+      if (location.hash === '#rp-hub-enable-novel-export') {
+        localStorage.removeItem(disabledKey);
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+      if (localStorage.getItem(disabledKey) === '1') return;
+    } catch (_) {}
+    if (document.getElementById('rp-hub-novel-exporter-host')) return;
+    const host = document.createElement('div');
+    host.id = 'rp-hub-novel-exporter-host';
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
+    document.documentElement.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const disable = () => {
+      try { localStorage.setItem(disabledKey, '1'); }
+      catch (_) { window.alert('只能关闭当前页面的导出入口。要彻底停用，请到 Via 的脚本设置。'); }
+      host.remove();
+    };
+    (function mountExporter(root, compactMode, css, viaScriptSource, disableExporter) {
       const content = [
         '<section class="card">',
         '<div class="top"><div><h1>RP-Hub 小说导出</h1><p class="sub">从本机浏览器缓存读取小说；文件只在本机生成，不会上传。</p></div>',
-        compactMode ? '<button class="close" data-action="close" aria-label="关闭">×</button>' : '',
+        compactMode ? '<button class="close" data-action="close" aria-label="关闭导出面板">×</button>' : '',
         '</div>',
         '<p class="status" data-status role="status" aria-live="polite"></p>',
         '<div class="notice" data-origin-notice hidden></div>',
@@ -28,7 +42,8 @@
         '<div class="actions"><button class="primary" data-action="prepare-original" disabled>生成 RP-Hub 原始 JSON</button><button data-action="prepare-moyun" disabled>生成 Moyun 导入 JSON</button></div>',
         '<section class="result" data-result hidden><div class="result-head" data-file-name></div><div class="result-actions"><a class="download primary" data-download-link download>点击保存 .json 文件</a><button data-action="share" hidden>分享 / 保存文件</button><button data-action="copy-json">复制 JSON</button></div><textarea class="script-box" data-json-text hidden readonly aria-label="小说 JSON 内容"></textarea></section>',
         '<p class="hint">若 Via 无法下载，可用“分享 / 保存文件”（设备支持时显示），或复制 JSON 后另存为 UTF-8 编码的 .json 文件。</p></div>',
-        compactMode ? '' : '<section data-install><p>要导出已有小说，请先用<strong>保存小说的同一个 Via 浏览器</strong>安装脚本。脚本会在原站读取，不会把小说传到本页。</p><ol><li>打开 Via 的脚本管理，添加下方脚本。若你的版本可以填网址，长按“安装脚本”复制网址；若只能填代码，点“复制脚本”后粘贴。</li><li>打开或刷新原 RP-Hub 小说页，点右下角的“导出小说”。</li><li>选书并生成文件。要导入墨韵，请选择“Moyun 导入 JSON”。</li></ol><div class="script-actions"><a class="download primary" data-script-download href="rp-hub-novel-export.user.js">安装脚本</a><a class="download" href="https://sta1n156.github.io/RP-Hub/novel/">打开原 RP-Hub 小说页</a></div><details><summary>手动添加脚本</summary><div class="script-actions"><button data-action="copy-script">复制脚本</button></div><textarea class="script-box" data-script-text readonly aria-label="Via 用户脚本"></textarea></details></section>',
+        compactMode ? '<div class="script-actions"><button data-action="disable">停用导出插件</button></div><p class="hint">停用后刷新也不会显示入口。可从安装页重新启用。彻底删除请到 Via 的脚本设置；停用或删除都不会清除小说。</p>' : '',
+        compactMode ? '' : '<section data-install><p>要导出已有小说，请先用<strong>保存小说的同一个 Via 浏览器</strong>安装脚本。脚本会在原站读取，不会把小说传到本页。</p><ol><li>打开 Via 的脚本管理，添加下方脚本。若你的版本可以填网址，长按“安装脚本”复制网址；若只能填代码，点“复制脚本”后粘贴。</li><li>打开或刷新原 RP-Hub 小说页，点右下角的“导出小说”。</li><li>选书并生成文件。要导入墨韵，请选择“Moyun 导入 JSON”。</li></ol><div class="script-actions"><a class="download primary" data-script-download href="rp-hub-novel-export.user.js">安装脚本</a><a class="download" href="https://sta1n156.github.io/RP-Hub/novel/">打开原 RP-Hub 小说页</a><a class="download" href="https://sta1n156.github.io/RP-Hub/novel/#rp-hub-enable-novel-export">重新启用</a></div><p class="hint">已安装但停用过？点“重新启用”即可。要彻底删除，请在 Via 的脚本设置中删除“RP-Hub 小说缓存导出”。</p><details><summary>手动添加脚本</summary><div class="script-actions"><button data-action="copy-script">复制脚本</button></div><textarea class="script-box" data-script-text readonly aria-label="Via 用户脚本"></textarea></details></section>',
         '</section>'
       ].join('');
       root.innerHTML = '<style>' + css + '</style>' + (compactMode ? '<button class="launcher" data-action="open">导出小说</button><div class="overlay" data-overlay hidden><div class="dialog">' + content + '</div></div>' : '<main class="app">' + content + '</main>');
@@ -232,6 +247,11 @@
           refresh();
         } else if (action === 'close') {
           overlay.hidden = true;
+        } else if (action === 'disable') {
+          ++loadSequence;
+          revokeExport();
+          library = null;
+          disableExporter();
         } else if (action === 'refresh') {
           refresh();
         } else if (action === 'prepare-original') {
@@ -266,5 +286,8 @@
         if (location.origin === 'https://sta1n156.github.io') refresh();
         else setOriginNotice('这个页面用来安装脚本，不能直接读取原站缓存。安装后请回原站导出。');
       }
-    })(shadow, true, "\n    * { box-sizing: border-box; }\n    body { margin: 0; min-height: 100vh; background: #f5f6f8; color: #20242b; font: 15px/1.55 system-ui, -apple-system, \"Segoe UI\", sans-serif; }\n    #exporter-root { width: min(100%, 820px); margin: 0 auto; padding: 24px 16px; }\n    *{box-sizing:border-box} [hidden]{display:none!important}\n    .app{font:14px/1.55 system-ui,-apple-system,\"Segoe UI\",sans-serif;color:#20242b}\n    .card{background:#fff;border:1px solid #e4e7eb;border-radius:16px;padding:20px;box-shadow:0 8px 28px #1720330b}\n    .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}\n    h1{margin:0;font-size:22px;line-height:1.25}.sub{margin:7px 0 0;color:#69717d;font-size:13px}\n    .status{min-height:22px;margin:12px 0;color:#526071;font-size:13px}.status.error{color:#b42318}.status.ok{color:#16794b}\n    .notice{padding:12px 14px;margin:12px 0;border:1px solid #f0d39a;border-radius:12px;background:#fff8e8;color:#6f5015;font-size:13px}\n    label{display:block;margin:18px 0 6px;font-weight:650}\n    select{width:100%;min-height:46px;padding:10px 12px;border:1px solid #ccd2da;border-radius:10px;background:#fff;color:inherit;font:inherit}\n    .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}\n    .stat{padding:11px 12px;border-radius:11px;background:#f3f5f7}.stat b{display:block;font-size:16px}.stat span{color:#6b7280;font-size:12px}\n    .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}\n    button,.download{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid #d7dce2;border-radius:10px;background:#fff;color:#20242b;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}\n    button.primary,.download.primary{border-color:#27364a;background:#27364a;color:#fff}\n    button:disabled{opacity:.5;cursor:not-allowed}\n    .result{margin-top:14px;padding:14px;border:1px solid #dce4ed;border-radius:12px;background:#f8fafc}\n    .result-head{font-weight:650;overflow-wrap:anywhere;margin-bottom:10px}\n    .result-actions{display:flex;flex-wrap:wrap;gap:8px}\n    .hint{margin:14px 0 0;color:#69717d;font-size:12px}\n    details{margin-top:20px;border-top:1px solid #e6e9ed;padding-top:15px}\n    summary{cursor:pointer;font-weight:650}\n    .script-box{width:100%;margin-top:10px;min-height:150px;padding:10px;border:1px solid #ccd2da;border-radius:10px;background:#fbfcfd;color:#333;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}\n    .script-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}\n    .close{width:40px;min-width:40px;padding:0;font-size:22px}\n    .launcher{position:fixed;right:16px;bottom:16px;min-height:46px;padding:0 16px;border:0;border-radius:999px;background:#27364a;color:white;font:600 14px system-ui;box-shadow:0 4px 18px #0004;cursor:pointer;pointer-events:auto}\n    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#11182788;pointer-events:auto}\n    .dialog{width:min(560px,100%);max-height:92vh;overflow:auto}\n    .dialog .card{padding:16px}\n    @media(max-width:520px){.card{padding:16px}.summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:9px 8px}.stat b{font-size:14px}.actions{grid-template-columns:1fr}.top{align-items:center}h1{font-size:20px}}\n  ", "");
+    })(shadow, true, "\n    * { box-sizing: border-box; }\n    body { margin: 0; min-height: 100vh; background: #f5f6f8; color: #20242b; font: 15px/1.55 system-ui, -apple-system, \"Segoe UI\", sans-serif; }\n    #exporter-root { width: min(100%, 820px); margin: 0 auto; padding: 24px 16px; }\n    *{box-sizing:border-box} [hidden]{display:none!important}\n    .app{font:14px/1.55 system-ui,-apple-system,\"Segoe UI\",sans-serif;color:#20242b}\n    .card{background:#fff;border:1px solid #e4e7eb;border-radius:16px;padding:20px;box-shadow:0 8px 28px #1720330b}\n    .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}\n    h1{margin:0;font-size:22px;line-height:1.25}.sub{margin:7px 0 0;color:#69717d;font-size:13px}\n    .status{min-height:22px;margin:12px 0;color:#526071;font-size:13px}.status.error{color:#b42318}.status.ok{color:#16794b}\n    .notice{padding:12px 14px;margin:12px 0;border:1px solid #f0d39a;border-radius:12px;background:#fff8e8;color:#6f5015;font-size:13px}\n    label{display:block;margin:18px 0 6px;font-weight:650}\n    select{width:100%;min-height:46px;padding:10px 12px;border:1px solid #ccd2da;border-radius:10px;background:#fff;color:inherit;font:inherit}\n    .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}\n    .stat{padding:11px 12px;border-radius:11px;background:#f3f5f7}.stat b{display:block;font-size:16px}.stat span{color:#6b7280;font-size:12px}\n    .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}\n    button,.download{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid #d7dce2;border-radius:10px;background:#fff;color:#20242b;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}\n    button.primary,.download.primary{border-color:#27364a;background:#27364a;color:#fff}\n    button:disabled{opacity:.5;cursor:not-allowed}\n    .result{margin-top:14px;padding:14px;border:1px solid #dce4ed;border-radius:12px;background:#f8fafc}\n    .result-head{font-weight:650;overflow-wrap:anywhere;margin-bottom:10px}\n    .result-actions{display:flex;flex-wrap:wrap;gap:8px}\n    .hint{margin:14px 0 0;color:#69717d;font-size:12px}\n    details{margin-top:20px;border-top:1px solid #e6e9ed;padding-top:15px}\n    summary{cursor:pointer;font-weight:650}\n    .script-box{width:100%;margin-top:10px;min-height:150px;padding:10px;border:1px solid #ccd2da;border-radius:10px;background:#fbfcfd;color:#333;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}\n    .script-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}\n    .close{width:40px;min-width:40px;padding:0;font-size:22px}\n    .launcher{position:fixed;right:16px;bottom:16px;min-height:46px;padding:0 16px;border:0;border-radius:999px;background:#27364a;color:white;font:600 14px system-ui;box-shadow:0 4px 18px #0004;cursor:pointer;pointer-events:auto}\n    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#11182788;pointer-events:auto}\n    .dialog{width:min(560px,100%);max-height:92vh;overflow:auto}\n    .dialog .card{padding:16px}\n    @media(max-width:520px){.card{padding:16px}.summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:9px 8px}.stat b{font-size:14px}.actions{grid-template-columns:1fr}.top{align-items:center}h1{font-size:20px}}\n  ", "", disable);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 })();
